@@ -1,0 +1,237 @@
+*vocab.txt*  vocab.nvim — Neovim 词汇学习插件
+
+Author:  sylGitea
+License: MIT
+
+==============================================================================
+目录                                                       *vocab-contents*
+
+1. 简介 ............................ |vocab-intro|
+2. 命令 ............................ |vocab-commands|
+3. 配置 ............................ |vocab-config|
+4. 键位 ............................ |vocab-keymaps|
+5. 数据 ............................ |vocab-data|
+6. FAQ ............................. |vocab-faq|
+
+==============================================================================
+1. 简介                                                        *vocab-intro*
+
+vocab.nvim 是一个 Neovim 词汇学习插件，在编辑器内完成背单词、复习和
+测验的完整流程。基于 SM-2 间隔重复算法管理复习计划，数据存储在 SQLite
+数据库中。
+
+核心功能：
+- 添加 / 删除 / 查询单词
+- 批量导入词书（CET4、CET6、考研、高考）
+- SM-2 间隔重复复习
+- 4 选 1 选择题测验
+- 学习统计面板
+
+依赖：
+- Neovim >= 0.9
+- sqlite.lua (https://github.com/kkharji/sqlite.lua)
+
+==============================================================================
+2. 命令                                                      *vocab-commands*
+
+                                                       *:VocabAdd*
+:VocabAdd [word]
+    添加单词到生词本。省略 [word] 时取光标下的单词。
+    添加成功后自动查询内置词典获取释义。
+    已存在的单词会提示"单词已存在"。
+>
+        :VocabAdd serendipity
+        :VocabAdd               " 取光标下单词
+<
+
+                                                      *:VocabRemove*
+:VocabRemove [word]
+    从生词本删除单词及其关联的复习记录和测验历史。
+    省略 [word] 时取光标下的单词。
+>
+        :VocabRemove hello
+<
+
+                                                       *:VocabWord*
+:VocabWord
+    查询光标下单词的释义，浮窗显示音标、释义和例句。
+    不在生词本中的单词也会从内置词典查询。
+    按 `q` 或 `<Esc>` 关闭浮窗。
+
+                                                      *:VocabInput*
+:VocabInput
+    弹出输入框手动输入要查询的单词。
+    按 `<Enter>` 确认，按 `<Esc>` 取消。
+
+                                                     *:VocabImport*
+:VocabImport [tag]
+    导入内置词书。省略 [tag] 时列出所有可用词书及其词数。
+    可用词书：cet4、cet6、ky、gk。
+    导入时自动跳过已存在的单词。
+>
+        :VocabImport          " 列出可用词书
+        :VocabImport cet4     " 导入 CET4 词汇
+<
+
+                                                       *:VocabBook*
+:VocabBook
+    浮窗浏览所有已添加的单词，显示单词、释义摘要、状态和添加时间。
+
+                                                      *:VocabLearn*
+:VocabLearn
+    开始今日新词学习。从状态为 `new` 的单词中选取最多
+    `learn.daily_new` 个，逐词展示。
+    按 `<Enter>` 查看释义并进入下一个单词。
+    学习完成后单词状态更新为 `learning`。
+
+                                                     *:VocabReview*
+:VocabReview
+    复习到期单词。基于 SM-2 算法筛选需要复习的单词。
+    卡片翻转后用 1-5 评分：
+      1 = 完全忘记  2 = 几乎忘记  3 = 勉强记住
+      4 = 记得清楚  5 = 非常熟悉
+    算法自动更新下次复习时间。
+
+                                                       *:VocabQuiz*
+:VocabQuiz
+    4 选 1 选择题测验。从生词本中随机出题，每题 1 个正确释义
+    + 3 个干扰项。按 1-4 或 A-D 选择答案。
+    需要至少 4 个单词才能开始。
+
+                                                      *:VocabStats*
+:VocabStats
+    浮窗显示学习统计：单词总数、各状态数量、今日学习/复习数、
+    连续学习天数、测验平均正确率。
+
+                                                      *:VocabDebug*
+:VocabDebug
+    浮窗显示调试信息：插件版本、数据库路径、数据库大小、
+    SQLite 连接状态、配置摘要、单词总数。
+
+                                                     *:VocabHealth*
+:VocabHealth
+    健康检查：Neovim 版本、sqlite.lua 可用性、数据库可读写性、
+    词典文件存在性。每项显示 ✓ 或 ✗。
+
+==============================================================================
+3. 配置                                                       *vocab-config*
+
+在 `setup()` 中传入配置表，所有字段可选，未指定时使用默认值。
+>
+    require("vocab").setup({
+      db_path = vim.fn.stdpath("data") .. "/vocab.nvim/vocab.db",
+      json_path = vim.fn.stdpath("data") .. "/vocab.nvim/vocab.json",
+      learn = {
+        daily_new = 10,
+        review_interval = 1,
+      },
+      ui = {
+        width = 0.8,
+        height = 0.8,
+      },
+    })
+<
+
+                                                      *vocab-config-db_path*
+db_path ~
+    类型: string
+    默认: `stdpath("data")/vocab.nvim/vocab.db`
+    SQLite 数据库文件路径。目录不存在时自动创建。
+
+                                                   *vocab-config-json_path*
+json_path ~
+    类型: string
+    默认: `stdpath("data")/vocab.nvim/vocab.json`
+    JSON 导出路径（预留字段，当前未使用）。
+
+                                                  *vocab-config-daily_new*
+learn.daily_new ~
+    类型: number (>= 1)
+    默认: `10`
+    每日学习新词数量上限。
+
+                                             *vocab-config-review_interval*
+learn.review_interval ~
+    类型: number (>= 1)
+    默认: `1`
+    复习间隔基数，单位为天。
+
+                                                      *vocab-config-width*
+ui.width ~
+    类型: number (0.1 ~ 1.0)
+    默认: `0.8`
+    浮窗宽度占屏幕比例。
+
+                                                     *vocab-config-height*
+ui.height ~
+    类型: number (0.1 ~ 1.0)
+    默认: `0.8`
+    浮窗高度占屏幕比例。
+
+==============================================================================
+4. 键位                                                       *vocab-keymaps*
+
+所有浮窗通用键位：
+    `q`        关闭浮窗
+    `<Esc>`    关闭浮窗
+
+学习视图（:VocabLearn）：
+    `<Enter>`  查看释义 / 下一个单词
+
+复习视图（:VocabReview）：
+    `<Enter>`  翻转卡片查看释义
+    `1` - `5`  评分（1=忘记, 5=熟悉）
+
+测验视图（:VocabQuiz）：
+    `1` - `4`  选择答案
+    `A` - `D`  选择答案（同 1-4）
+
+单词本视图（:VocabBook）：
+    `<Enter>`  查看单词详情
+    `j` / `k`  上下浏览
+
+==============================================================================
+5. 数据                                                         *vocab-data*
+
+数据存储在 SQLite 数据库中，包含三张表：
+
+words ~
+    单词表：id, word, phonetic, definition, examples, tags, created_at
+    word 字段有唯一约束，全小写存储。
+
+reviews ~
+    SRS 状态表：word_id, ease_factor, interval, repetitions,
+    next_review, last_review, status
+    状态值：new / learning / review / mastered
+
+quiz_history ~
+    测验记录：word_id, correct (0/1), answered_at
+
+删除单词时，reviews 和 quiz_history 中的关联记录自动级联删除。
+
+==============================================================================
+6. FAQ                                                           *vocab-faq*
+
+Q: 如何重置所有学习数据？
+A: 删除数据库文件即可：>
+    rm ~/.local/share/nvim/vocab.nvim/vocab.db
+<   下次启动插件时会自动重建。
+
+Q: 多个 Neovim 实例同时使用会冲突吗？
+A: SQLite 使用 WAL 模式，支持多实例读写，但建议避免同时写入。
+
+Q: 如何备份学习数据？
+A: 复制数据库文件：>
+    cp ~/.local/share/nvim/vocab.nvim/vocab.db ~/backup/
+<
+
+Q: 测验提示"单词数量不足"怎么办？
+A: 至少需要 4 个单词才能生成选择题。先用 `:VocabAdd` 或
+   `:VocabImport` 添加更多单词。
+
+Q: 插件未初始化怎么办？
+A: 确保在 Neovim 配置中调用了 `require("vocab").setup()`。
+   如果使用 lazy.nvim，检查 `config` 函数是否正确设置。
+
+==============================================================================
+ vim:tw=78:ts=8:ft=help:norl:

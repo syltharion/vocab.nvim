@@ -1,0 +1,16 @@
+# Neovim
+*.swp
+*.swo
+*~
+
+# SQLite
+*.db
+*.db-journal
+
+# Lua
+.luarc.json
+
+# OS
+.DS_Store
+Thumbs.db
+.test-data/
