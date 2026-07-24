@@ -31,7 +31,7 @@ vocab.nvim 基于 ECDICT 离线词典和 SM-2 间隔重复算法，提供单词�
 
 ```lua
 {
-  "sylGitea/vocab.nvim",
+  "syltharion/vocab.nvim",
   dependencies = {
     "kkharji/sqlite.lua",
   },
@@ -50,7 +50,7 @@ vocab.nvim 基于 ECDICT 离线词典和 SM-2 间隔重复算法，提供单词�
 
 ```lua
 use({
-  "sylGitea/vocab.nvim",
+  "syltharion/vocab.nvim",
   requires = { "kkharji/sqlite.lua" },
   config = function()
     require("vocab").setup()
